@@ -1,6 +1,6 @@
-import Button from '../components/Button';
-import ArticleList from '../components/ArticleList';
-import articles from '../assets/article-content.jsx';
+import Button from '../../components/Button.jsx';
+import ArticleList from '../../components/ArticleList.jsx';
+import articles from '../../assets/article-content.jsx';
 
 const ArticleListPage = () => {
   return (

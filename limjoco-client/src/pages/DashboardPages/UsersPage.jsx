@@ -1,369 +1,785 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import {
+    Alert,
+    Box,
+    Button,
+    Chip,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    FormControlLabel,
+    IconButton,
+    InputAdornment,
+    MenuItem,
+    Paper,
+    Stack,
+    Switch,
+    TextField,
+    Typography,
+    useMediaQuery,
+} from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import SearchIcon from '@mui/icons-material/Search';
+import FilterListIcon from '@mui/icons-material/FilterList';
+import ClearIcon from '@mui/icons-material/Clear';
+import { DataGrid } from '@mui/x-data-grid';
+import usersSeed from '../../data/users.json?raw';
 
-const C = {
-  bg:          "#0d1117",
-  surface:     "#161b22",
-  surfaceHigh: "#1c2230",
-  border:      "rgba(56, 139, 253, 0.15)",
-  accent:      "#388bfd",
-  accentGlow:  "rgba(56, 139, 253, 0.18)",
-  textPrimary: "#e6edf3",
-  textMuted:   "#8b949e",
+const roles = ['admin', 'editor', 'viewer'];
+const genders = ['male', 'female', 'other'];
+
+const blankForm = {
+    firstName: '',
+    lastName: '',
+    age: '',
+    gender: '',
+    contactNumber: '',
+    email: '',
+    role: 'editor',
+    username: '',
+    password: '',
+    address: '',
+    isActive: true,
 };
 
-const roleConfig = {
-  Admin:  { bg: "rgba(248,81,73,0.12)",  color: "#f85149", border: "rgba(248,81,73,0.3)"  },
-  Editor: { bg: "rgba(210,153,34,0.12)", color: "#d2a420", border: "rgba(210,153,34,0.3)" },
-  User:   { bg: "rgba(56,139,253,0.12)", color: "#388bfd", border: "rgba(56,139,253,0.3)" },
+const blankFilters = {
+    search: '',
+    role: '',
+    gender: '',
+    status: '',
 };
 
-const roles = ['Admin', 'User', 'Editor'];
+const labelize = (value) =>
+    value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : '';
 
-const style = `
-  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+const loadUsers = () => {
+    try {
+        return {
+            users: JSON.parse(usersSeed).map((user, index) => ({
+                id: Number(user.id) || index + 1,
+                firstName: String(user.firstName ?? '').trim(),
+                lastName: String(user.lastName ?? '').trim(),
+                age: String(user.age ?? '').trim(),
+                gender: genders.includes(String(user.gender ?? '').trim().toLowerCase())
+                    ? String(user.gender ?? '').trim().toLowerCase()
+                    : '',
+                contactNumber: String(user.contactNumber ?? '').trim(),
+                email: String(user.email ?? '').trim().toLowerCase(),
+                role: roles.includes(String(user.role ?? '').trim().toLowerCase())
+                    ? String(user.role ?? '').trim().toLowerCase()
+                    : 'editor',
+                username: String(user.username ?? '').trim().toLowerCase(),
+                password: String(user.password ?? '').trim(),
+                address: String(user.address ?? '').trim(),
+                isActive: typeof user.isActive === 'boolean' ? user.isActive : true,
+            })),
+            error: '',
+        };
+    } catch {
+        return {
+            users: [],
+            error: 'Unable to read users from src/data/users.json.',
+        };
+    }
+};
 
-  .users-root {
-    padding: 36px 40px;
-    font-family: 'Sora', sans-serif;
-    color: ${C.textPrimary};
-    background: ${C.bg};
-    min-height: 100vh;
-    animation: fadeUp 0.4s ease forwards;
-  }
-
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .page-title {
-    font-size: 28px;
-    font-weight: 700;
-    color: ${C.textPrimary};
-    letter-spacing: -0.5px;
-    margin-bottom: 4px;
-  }
-
-  .page-subtitle {
-    font-size: 13px;
-    color: ${C.textMuted};
-    margin-bottom: 28px;
-  }
-
-  .section-heading {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: ${C.accent};
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .section-heading::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: ${C.border};
-  }
-
-  /* Stats row */
-  .stats-row {
-    display: flex;
-    gap: 14px;
-    margin-bottom: 28px;
-    flex-wrap: wrap;
-  }
-  .stat-chip {
-    background: ${C.surface};
-    border: 1px solid ${C.border};
-    border-radius: 10px;
-    padding: 14px 20px;
-    min-width: 130px;
-    position: relative;
-    overflow: hidden;
-    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-  }
-  .stat-chip::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, ${C.accent}, transparent);
-  }
-  .stat-chip:hover {
-    transform: translateY(-2px);
-    border-color: ${C.accent};
-    box-shadow: 0 6px 24px ${C.accentGlow};
-  }
-  .stat-chip-label {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: ${C.accent};
-    margin-bottom: 6px;
-  }
-  .stat-chip-value {
-    font-size: 26px;
-    font-weight: 700;
-    font-family: 'JetBrains Mono', monospace;
-    color: ${C.textPrimary};
-    line-height: 1;
-  }
-
-  /* Table panel */
-  .table-panel {
-    background: ${C.surface};
-    border: 1px solid ${C.border};
-    border-radius: 14px;
-    overflow: hidden;
-  }
-
-  /* Toolbar */
-  .table-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid ${C.border};
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .toolbar-left {
-    font-size: 13px;
-    font-weight: 600;
-    color: ${C.textPrimary};
-  }
-  .toolbar-right {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  /* Filter chips */
-  .filter-chip {
-    padding: 5px 12px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    border: 1px solid ${C.border};
-    background: transparent;
-    color: ${C.textMuted};
-    font-family: 'Sora', sans-serif;
-    transition: all 0.2s;
-  }
-  .filter-chip:hover, .filter-chip.active {
-    background: ${C.accentGlow};
-    border-color: ${C.accent};
-    color: ${C.accent};
-  }
-
-  /* Table scroll */
-  .table-scroll {
-    max-height: 520px;
-    overflow-y: auto;
-  }
-  .table-scroll::-webkit-scrollbar { width: 5px; }
-  .table-scroll::-webkit-scrollbar-track { background: transparent; }
-  .table-scroll::-webkit-scrollbar-thumb { background: ${C.border}; border-radius: 3px; }
-  .table-scroll::-webkit-scrollbar-thumb:hover { background: ${C.accent}; }
-
-  /* Table */
-  .users-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .users-table thead tr {
-    background: rgba(56,139,253,0.06);
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-  .users-table th {
-    padding: 12px 20px;
-    text-align: left;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: ${C.accent};
-    border-bottom: 1px solid ${C.border};
-    white-space: nowrap;
-    background: ${C.surface};
-  }
-  .users-table td {
-    padding: 13px 20px;
-    border-bottom: 1px solid rgba(56,139,253,0.07);
-    color: ${C.textPrimary};
-    vertical-align: middle;
-  }
-  .users-table tbody tr {
-    transition: background 0.15s;
-  }
-  .users-table tbody tr:hover {
-    background: ${C.surfaceHigh};
-  }
-  .users-table tbody tr:last-child td {
-    border-bottom: none;
-  }
-
-  /* ID cell */
-  .cell-id {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: ${C.textMuted};
-  }
-
-  /* Avatar */
-  .avatar {
-    width: 30px; height: 30px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, ${C.accent}, #1a56c4);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 700;
-    color: #fff;
-    margin-right: 10px;
-    flex-shrink: 0;
-    box-shadow: 0 0 8px ${C.accentGlow};
-  }
-  .name-cell {
-    display: flex;
-    align-items: center;
-  }
-
-  /* Role badge */
-  .role-badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    border: 1px solid;
-  }
-`;
-
-const roles_list = ['All', 'Admin', 'User', 'Editor'];
+const seed = loadUsers();
 
 const UsersPage = () => {
-  const [filter, setFilter] = useState('All');
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+    const [users, setUsers] = useState(seed.users);
+    const [modal, setModal] = useState({ open: false, id: null });
+    const [form, setForm] = useState({ ...blankForm });
+    const [errors, setErrors] = useState({});
+    const [showPassword, setShowPassword] = useState(false);
+    const [filters, setFilters] = useState({ ...blankFilters });
+    const [paginationModel, setPaginationModel] = useState({ pageSize: 5, page: 0 });
 
-  const [users] = useState(
-    Array.from({ length: 50 }, (_, i) => ({
-      id: i + 1,
-      name: `User ${i + 1}`,
-      email: `user${i + 1}@example.com`,
-      role: roles[i % roles.length],
-    }))
-  );
+    // ── Derived filtered rows ──────────────────────────────────────────────
+    const filteredUsers = useMemo(() => {
+        const q = filters.search.trim().toLowerCase();
+        return users.filter((u) => {
+            if (q) {
+                const haystack = [u.firstName, u.lastName, u.email, u.username]
+                    .join(' ')
+                    .toLowerCase();
+                if (!haystack.includes(q)) return false;
+            }
+            if (filters.role && u.role !== filters.role) return false;
+            if (filters.gender && u.gender !== filters.gender) return false;
+            if (filters.status === 'active' && !u.isActive) return false;
+            if (filters.status === 'inactive' && u.isActive) return false;
+            return true;
+        });
+    }, [users, filters]);
 
-  const filtered = filter === 'All' ? users : users.filter(u => u.role === filter);
+    const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
-  const counts = {
-    All:    users.length,
-    Admin:  users.filter(u => u.role === 'Admin').length,
-    User:   users.filter(u => u.role === 'User').length,
-    Editor: users.filter(u => u.role === 'Editor').length,
-  };
+    const handleFilterChange = ({ target: { name, value } }) => {
+        setFilters((prev) => ({ ...prev, [name]: value }));
+        setPaginationModel((prev) => ({ ...prev, page: 0 }));
+    };
 
-  return (
-    <>
-      <style>{style}</style>
-      <div className="users-root">
+    const clearFilters = () => {
+        setFilters({ ...blankFilters });
+        setPaginationModel((prev) => ({ ...prev, page: 0 }));
+    };
 
-        <p className="page-title">Users</p>
-        <p className="page-subtitle">Manage and monitor all registered accounts.</p>
+    // ── Form helpers ───────────────────────────────────────────────────────
+    const resetForm = () => {
+        setForm({ ...blankForm });
+        setErrors({});
+    };
 
-        {/* Stats */}
-        <div className="section-heading">Overview</div>
-        <div className="stats-row">
-          {[
-            { label: "Total Users",  value: counts.All    },
-            { label: "Admins",       value: counts.Admin  },
-            { label: "Editors",      value: counts.Editor },
-            { label: "Users",        value: counts.User   },
-          ].map(s => (
-            <div key={s.label} className="stat-chip">
-              <div className="stat-chip-label">{s.label}</div>
-              <div className="stat-chip-value">{s.value}</div>
-            </div>
-          ))}
-        </div>
+    const openModal = (user) => {
+        setModal({ open: true, id: user?.id ?? null });
+        setForm(user ? { ...blankForm, ...user } : { ...blankForm });
+        setErrors({});
+    };
 
-        {/* Table */}
-        <div className="section-heading">All Accounts</div>
-        <div className="table-panel">
+    const closeModal = () => {
+        setModal({ open: false, id: null });
+        setShowPassword(false);
+        resetForm();
+    };
 
-          {/* Toolbar */}
-          <div className="table-toolbar">
-            <span className="toolbar-left">
-              Showing {filtered.length} of {users.length} users
-            </span>
-            <div className="toolbar-right">
-              {roles_list.map(r => (
-                <button
-                  key={r}
-                  className={`filter-chip${filter === r ? ' active' : ''}`}
-                  onClick={() => setFilter(r)}
+    const handleChange = ({ target: { name, value, checked, type } }) => {
+        setForm((prev) => ({
+            ...prev,
+            [name]: type === 'checkbox' ? checked : value,
+        }));
+        if (errors[name]) {
+            setErrors((prev) => ({ ...prev, [name]: '' }));
+        }
+    };
+
+    const validate = () => {
+        const nextErrors = {};
+        const email = form.email.trim().toLowerCase();
+        const username = form.username.trim().toLowerCase();
+
+        // ── Required field checks ──────────────────────────────────────────
+        [
+            ['firstName', 'First name'],
+            ['lastName', 'Last name'],
+            ['age', 'Age'],
+            ['gender', 'Gender'],
+            ['contactNumber', 'Contact number'],
+            ['email', 'Email'],
+            ['role', 'Role'],
+            ['username', 'Username'],
+            ['password', 'Password'],
+            ['address', 'Address'],
+        ].forEach(([key, label]) => {
+            if (!String(form[key]).trim()) {
+                nextErrors[key] = `${label} is required.`;
+            }
+        });
+
+        // ── Age: numbers only ──────────────────────────────────────────────
+        if (!nextErrors.age) {
+            if (!/^\d+$/.test(form.age.trim())) {
+                nextErrors.age = 'Age must be a number (e.g. 25).';
+            } else {
+                const ageNum = Number(form.age.trim());
+                if (ageNum < 1 || ageNum > 120) {
+                    nextErrors.age = 'Age must be between 1 and 120.';
+                }
+            }
+        }
+
+        // ── Contact number: exactly 11 digits ─────────────────────────────
+        if (!nextErrors.contactNumber) {
+            if (!/^\d{11}$/.test(form.contactNumber.trim())) {
+                nextErrors.contactNumber = 'Contact number must be exactly 11 digits (e.g. 09171234567).';
+            }
+        }
+
+        // ── Email: valid format ────────────────────────────────────────────
+        if (!nextErrors.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            nextErrors.email = 'Enter a valid email address (e.g. name@email.com).';
+        }
+
+        if (
+            !nextErrors.email &&
+            users.some((user) => user.id !== modal.id && user.email === email)
+        ) {
+            nextErrors.email = 'Email address already exists.';
+        }
+
+        // ── Username: no spaces ────────────────────────────────────────────
+        if (!nextErrors.username) {
+            if (/\s/.test(form.username)) {
+                nextErrors.username = 'Username must not contain spaces.';
+            } else if (
+                users.some((user) => user.id !== modal.id && user.username === username)
+            ) {
+                nextErrors.username = 'Username already exists.';
+            }
+        }
+
+        // ── Password: at least 8 characters ───────────────────────────────
+        if (!nextErrors.password && form.password.length < 8) {
+            nextErrors.password = 'Password must be at least 8 characters long.';
+        }
+
+        return nextErrors;
+    };
+
+    const handleSubmit = (event) => {
+        event.preventDefault();
+        const nextErrors = validate();
+
+        if (Object.keys(nextErrors).length) {
+            setErrors(nextErrors);
+            return;
+        }
+
+        const nextUser = {
+            firstName: form.firstName.trim(),
+            lastName: form.lastName.trim(),
+            age: form.age.trim(),
+            gender: form.gender.trim().toLowerCase(),
+            contactNumber: form.contactNumber.trim(),
+            email: form.email.trim().toLowerCase(),
+            role: form.role.trim().toLowerCase(),
+            username: form.username.trim().toLowerCase(),
+            password: form.password,
+            address: form.address.trim(),
+            isActive: form.isActive,
+        };
+
+        setUsers((prev) =>
+            modal.id
+                ? prev.map((user) =>
+                      user.id === modal.id ? { ...user, ...nextUser } : user
+                  )
+                : [
+                      ...prev,
+                      {
+                          id:
+                              prev.reduce(
+                                  (max, user) => Math.max(max, Number(user.id) || 0),
+                                  0
+                              ) + 1,
+                          ...nextUser,
+                      },
+                  ]
+        );
+
+        closeModal();
+    };
+
+    const toggleStatus = (id) => {
+        setUsers((prev) =>
+            prev.map((user) =>
+                user.id === id ? { ...user, isActive: !user.isActive } : user
+            )
+        );
+    };
+
+    const fieldProps = (name, label, extra = {}) => ({
+        name,
+        label,
+        value: form[name],
+        onChange: handleChange,
+        error: Boolean(errors[name]),
+        helperText: errors[name],
+        fullWidth: true,
+        ...extra,
+    });
+
+    const columns = [
+        { field: 'id', headerName: 'ID', width: 88 },
+        {
+            field: 'fullName',
+            headerName: 'Full Name',
+            flex: 1,
+            minWidth: 178,
+            valueGetter: (_, row) => `${row.firstName} ${row.lastName}`.trim(),
+        },
+        { field: 'username', headerName: 'Username', minWidth: 158 },
+        {
+            field: 'gender',
+            headerName: 'Gender',
+            minWidth: 118,
+            valueFormatter: (_, row) => labelize(row.gender),
+        },
+        { field: 'contactNumber', headerName: 'Contact Number', minWidth: 168 },
+        { field: 'email', headerName: 'Email', flex: 1.1, minWidth: 228 },
+        {
+            field: 'role',
+            headerName: 'Role',
+            minWidth: 128,
+            valueFormatter: (_, row) => labelize(row.role),
+        },
+        {
+            field: 'status',
+            headerName: 'Status',
+            minWidth: 128,
+            sortable: false,
+            filterable: false,
+            renderCell: ({ row }) => (
+                <Chip
+                    size="small"
+                    label={row.isActive ? 'Active' : 'Inactive'}
+                    color={row.isActive ? 'success' : 'default'}
+                    variant={row.isActive ? 'filled' : 'outlined'}
+                />
+            ),
+        },
+        {
+            field: 'actions',
+            headerName: 'Actions',
+            minWidth: 228,
+            sortable: false,
+            filterable: false,
+            renderCell: ({ row }) => (
+                <Stack direction="row" spacing={1} sx={{ py: 0.5 }}>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => openModal(row)}
+                    >
+                        Edit
+                    </Button>
+                    <Button
+                        size="small"
+                        variant="contained"
+                        color={row.isActive ? 'warning' : 'success'}
+                        onClick={() => toggleStatus(row.id)}
+                    >
+                        {row.isActive ? 'Disable' : 'Activate'}
+                    </Button>
+                </Stack>
+            ),
+        },
+    ];
+
+    // Dark navy palette matching the app theme
+    const navy = {
+        bg:        '#0f1724',
+        paper:     '#1a2332',
+        card:      '#1e2d3d',
+        border:    '#2a3a4a',
+        text:      '#e2e8f0',
+        muted:     '#94a3b8',
+        accent:    '#3b82f6',
+        accentHov: '#2563eb',
+    };
+
+    const inputSx = {
+        '& .MuiOutlinedInput-root': {
+            backgroundColor: navy.card,
+            color: navy.text,
+            '& fieldset': { borderColor: navy.border },
+            '&:hover fieldset': { borderColor: navy.accent },
+            '&.Mui-focused fieldset': { borderColor: navy.accent },
+        },
+        '& .MuiInputLabel-root': { color: navy.muted },
+        '& .MuiInputLabel-root.Mui-focused': { color: navy.accent },
+        '& .MuiSelect-icon': { color: navy.muted },
+        '& input::placeholder': { color: navy.muted, opacity: 1 },
+        '& .MuiInputAdornment-root svg': { color: navy.muted },
+    };
+
+    return (
+        <Box sx={{ width: '100%', minWidth: 0, color: navy.text }}>
+            {/* ── Page header ── */}
+            <Box
+                sx={{
+                    mb: 3,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 2,
+                    flexWrap: 'wrap',
+                }}
+            >
+                <Typography variant="h4" sx={{ color: navy.text, fontWeight: 700 }}>
+                    Users
+                </Typography>
+                <Button
+                    variant="contained"
+                    onClick={() => openModal()}
+                    sx={{
+                        width: { xs: '100%', sm: 'auto' },
+                        backgroundColor: navy.accent,
+                        '&:hover': { backgroundColor: navy.accentHov },
+                        fontWeight: 600,
+                        textTransform: 'none',
+                        px: 3,
+                    }}
                 >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
+                    Add User
+                </Button>
+            </Box>
 
-          {/* Scrollable table */}
-          <div className="table-scroll">
-            <table className="users-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(user => {
-                  const rc = roleConfig[user.role];
-                  const initials = user.name.split(' ').map(w => w[0]).join('').slice(0, 2);
-                  return (
-                    <tr key={user.id}>
-                      <td className="cell-id">{String(user.id).padStart(2, '0')}</td>
-                      <td>
-                        <div className="name-cell">
-                          <div className="avatar">{initials}</div>
-                          {user.name}
-                        </div>
-                      </td>
-                      <td style={{ color: C.textMuted }}>{user.email}</td>
-                      <td>
-                        <span
-                          className="role-badge"
-                          style={{ background: rc.bg, color: rc.color, borderColor: rc.border }}
+            {seed.error ? (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                    {seed.error}
+                </Alert>
+            ) : null}
+
+            {/* ── Search & Filter bar ── */}
+            <Box
+                sx={{
+                    p: { xs: 1.5, sm: 2 },
+                    mb: 2,
+                    backgroundColor: navy.paper,
+                    border: `1px solid ${navy.border}`,
+                    borderRadius: 2,
+                }}
+            >
+                <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1.5}
+                    alignItems={{ sm: 'center' }}
+                    flexWrap="wrap"
+                    useFlexGap
+                >
+                    {/* Search input */}
+                    <TextField
+                        name="search"
+                        placeholder="Search by name, email or username..."
+                        value={filters.search}
+                        onChange={handleFilterChange}
+                        size="small"
+                        sx={{ flex: 2, minWidth: 220, ...inputSx }}
+                        InputProps={{
+                            startAdornment: (
+                                <InputAdornment position="start">
+                                    <SearchIcon fontSize="small" sx={{ color: navy.muted }} />
+                                </InputAdornment>
+                            ),
+                            endAdornment: filters.search ? (
+                                <InputAdornment position="end">
+                                    <IconButton
+                                        size="small"
+                                        onClick={() =>
+                                            setFilters((p) => ({ ...p, search: '' }))
+                                        }
+                                        sx={{ color: navy.muted }}
+                                    >
+                                        <ClearIcon fontSize="small" />
+                                    </IconButton>
+                                </InputAdornment>
+                            ) : null,
+                        }}
+                    />
+
+                    {/* Role dropdown */}
+                    <TextField
+                        select
+                        name="role"
+                        label="Role"
+                        value={filters.role}
+                        onChange={handleFilterChange}
+                        size="small"
+                        sx={{ flex: 1, minWidth: 130, ...inputSx }}
+                        SelectProps={{ MenuProps: { PaperProps: { sx: { backgroundColor: navy.card, color: navy.text } } } }}
+                    >
+                        <MenuItem value="">All Roles</MenuItem>
+                        {roles.map((r) => (
+                            <MenuItem key={r} value={r}>{labelize(r)}</MenuItem>
+                        ))}
+                    </TextField>
+
+                    {/* Gender dropdown */}
+                    <TextField
+                        select
+                        name="gender"
+                        label="Gender"
+                        value={filters.gender}
+                        onChange={handleFilterChange}
+                        size="small"
+                        sx={{ flex: 1, minWidth: 130, ...inputSx }}
+                        SelectProps={{ MenuProps: { PaperProps: { sx: { backgroundColor: navy.card, color: navy.text } } } }}
+                    >
+                        <MenuItem value="">All Genders</MenuItem>
+                        {genders.map((g) => (
+                            <MenuItem key={g} value={g}>{labelize(g)}</MenuItem>
+                        ))}
+                    </TextField>
+
+                    {/* Status dropdown */}
+                    <TextField
+                        select
+                        name="status"
+                        label="Status"
+                        value={filters.status}
+                        onChange={handleFilterChange}
+                        size="small"
+                        sx={{ flex: 1, minWidth: 130, ...inputSx }}
+                        SelectProps={{ MenuProps: { PaperProps: { sx: { backgroundColor: navy.card, color: navy.text } } } }}
+                    >
+                        <MenuItem value="">All Status</MenuItem>
+                        <MenuItem value="active">Active</MenuItem>
+                        <MenuItem value="inactive">Inactive</MenuItem>
+                    </TextField>
+
+                    {/* Clear button */}
+                    {activeFilterCount > 0 && (
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<FilterListIcon />}
+                            onClick={clearFilters}
+                            sx={{
+                                whiteSpace: 'nowrap',
+                                borderColor: navy.border,
+                                color: navy.muted,
+                                '&:hover': { borderColor: navy.accent, color: navy.accent, backgroundColor: 'transparent' },
+                                textTransform: 'none',
+                            }}
                         >
-                          {user.role}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                            Clear ({activeFilterCount})
+                        </Button>
+                    )}
+                </Stack>
 
-      </div>
-    </>
-  );
+                {/* Result count */}
+                <Typography
+                    variant="caption"
+                    sx={{ mt: 1, display: 'block', color: navy.muted }}
+                >
+                    Showing {filteredUsers.length} of {users.length} user
+                    {users.length !== 1 ? 's' : ''}
+                </Typography>
+            </Box>
+
+            {/* ── Data table ── */}
+            <Box
+                sx={{
+                    backgroundColor: navy.paper,
+                    border: `1px solid ${navy.border}`,
+                    borderRadius: 2,
+                    overflow: 'hidden',
+                }}
+            >
+                {filteredUsers.length ? (
+                    <Box sx={{ height: { xs: 460, sm: 520 }, width: '100%' }}>
+                        <DataGrid
+                            rows={filteredUsers}
+                            columns={columns}
+                            disableRowSelectionOnClick
+                            pageSizeOptions={[5, 10]}
+                            paginationModel={paginationModel}
+                            onPaginationModelChange={setPaginationModel}
+                            sx={{
+                                border: 'none',
+                                color: navy.text,
+                                backgroundColor: navy.paper,
+                                '& .MuiDataGrid-columnHeaders': {
+                                    backgroundColor: navy.card,
+                                    color: navy.accent,
+                                    borderBottom: `1px solid ${navy.border}`,
+                                },
+                                '& .MuiDataGrid-columnHeader': {
+                                    outline: 'none',
+                                    backgroundColor: navy.card,
+                                },
+                                '& .MuiDataGrid-columnHeaderTitle': {
+                                    color: navy.accent,
+                                    fontWeight: 600,
+                                },
+                                '& .MuiDataGrid-cell': {
+                                    outline: 'none',
+                                    borderBottom: `1px solid ${navy.border}`,
+                                    color: navy.text,
+                                },
+                                '& .MuiDataGrid-row:hover': {
+                                    backgroundColor: navy.card,
+                                },
+                                '& .MuiDataGrid-row.Mui-selected': {
+                                    backgroundColor: `${navy.accent}22`,
+                                },
+                                '& .MuiDataGrid-footerContainer': {
+                                    backgroundColor: navy.card,
+                                    borderTop: `1px solid ${navy.border}`,
+                                    color: navy.muted,
+                                },
+                                '& .MuiTablePagination-root': { color: navy.muted },
+                                '& .MuiTablePagination-selectIcon': { color: navy.muted },
+                                '& .MuiIconButton-root': { color: navy.muted },
+                                '& .MuiIconButton-root.Mui-disabled': { color: `${navy.muted}55` },
+                                '& .MuiDataGrid-sortIcon': { color: navy.accent },
+                                '& .MuiDataGrid-menuIconButton': { color: navy.muted },
+                                '& .MuiCheckbox-root': { color: navy.muted },
+                                '& .MuiDataGrid-scrollbar': { scrollbarColor: `${navy.border} transparent` },
+                            }}
+                        />
+                    </Box>
+                ) : (
+                    <Alert
+                        severity="info"
+                        sx={{
+                            m: 2,
+                            backgroundColor: `${navy.accent}18`,
+                            color: navy.text,
+                            border: `1px solid ${navy.accent}44`,
+                        }}
+                    >
+                        {users.length === 0
+                            ? 'No users found. Use Add User to create your first record.'
+                            : 'No users match the current search or filters.'}
+                    </Alert>
+                )}
+            </Box>
+
+            {/* ── Add / Edit Dialog ── */}
+            <Dialog
+                open={modal.open}
+                onClose={closeModal}
+                fullWidth
+                fullScreen={isMobile}
+                maxWidth="md"
+                PaperProps={{
+                    sx: {
+                        backgroundColor: navy.paper,
+                        color: navy.text,
+                        border: `1px solid ${navy.border}`,
+                    },
+                }}
+            >
+                <Box component="form" onSubmit={handleSubmit}>
+                    <DialogTitle
+                        sx={{
+                            color: navy.text,
+                            borderBottom: `1px solid ${navy.border}`,
+                            fontWeight: 700,
+                        }}
+                    >
+                        {modal.id ? 'Edit User' : 'Add User'}
+                    </DialogTitle>
+                    <DialogContent
+                        dividers
+                        sx={{
+                            px: { xs: 2, sm: 3 },
+                            borderColor: navy.border,
+                            backgroundColor: navy.paper,
+                        }}
+                    >
+                        <Stack spacing={2} sx={{ pt: 1 }}>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                                <TextField {...fieldProps('firstName', 'First Name')} sx={inputSx} />
+                                <TextField {...fieldProps('lastName', 'Last Name')} sx={inputSx} />
+                            </Stack>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                                <TextField {...fieldProps('age', 'Age')} sx={inputSx} />
+                                <TextField
+                                    {...fieldProps('gender', 'Gender', { select: true })}
+                                    sx={inputSx}
+                                    SelectProps={{ MenuProps: { PaperProps: { sx: { backgroundColor: navy.card, color: navy.text } } } }}
+                                >
+                                    {genders.map((gender) => (
+                                        <MenuItem key={gender} value={gender}>{labelize(gender)}</MenuItem>
+                                    ))}
+                                </TextField>
+                            </Stack>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                                <TextField {...fieldProps('contactNumber', 'Contact Number')} sx={inputSx} />
+                                <TextField {...fieldProps('email', 'Email Address', { type: 'email' })} sx={inputSx} />
+                            </Stack>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                                <TextField
+                                    {...fieldProps('role', 'Role', { select: true })}
+                                    sx={inputSx}
+                                    SelectProps={{ MenuProps: { PaperProps: { sx: { backgroundColor: navy.card, color: navy.text } } } }}
+                                >
+                                    {roles.map((role) => (
+                                        <MenuItem key={role} value={role}>{labelize(role)}</MenuItem>
+                                    ))}
+                                </TextField>
+                                <TextField {...fieldProps('username', 'Username')} sx={inputSx} />
+                            </Stack>
+                            <TextField
+                                {...fieldProps('password', 'Password', {
+                                    type: showPassword ? 'text' : 'password',
+                                    slotProps: {
+                                        input: {
+                                            endAdornment: (
+                                                <InputAdornment position="end">
+                                                    <IconButton
+                                                        edge="end"
+                                                        onClick={() => setShowPassword((prev) => !prev)}
+                                                        onMouseDown={(e) => e.preventDefault()}
+                                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                                        sx={{ color: navy.muted }}
+                                                    >
+                                                        {showPassword ? <VisibilityOff /> : <Visibility />}
+                                                    </IconButton>
+                                                </InputAdornment>
+                                            ),
+                                        },
+                                    },
+                                })}
+                                sx={inputSx}
+                            />
+                            <TextField
+                                {...fieldProps('address', 'Address', { multiline: true, rows: 3 })}
+                                sx={inputSx}
+                            />
+                            <FormControlLabel
+                                control={
+                                    <Switch
+                                        name="isActive"
+                                        checked={form.isActive}
+                                        onChange={handleChange}
+                                        sx={{
+                                            '& .MuiSwitch-switchBase.Mui-checked': { color: navy.accent },
+                                            '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: navy.accent },
+                                        }}
+                                    />
+                                }
+                                label={
+                                    <Typography sx={{ color: navy.text }}>
+                                        {form.isActive ? 'User status: Active' : 'User status: Inactive'}
+                                    </Typography>
+                                }
+                            />
+                        </Stack>
+                    </DialogContent>
+                    <DialogActions
+                        sx={{
+                            px: 3,
+                            py: 2,
+                            borderTop: `1px solid ${navy.border}`,
+                            backgroundColor: navy.card,
+                        }}
+                    >
+                        <Button
+                            onClick={closeModal}
+                            sx={{
+                                color: navy.muted,
+                                textTransform: 'none',
+                                '&:hover': { color: navy.text, backgroundColor: `${navy.border}66` },
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            sx={{
+                                backgroundColor: navy.accent,
+                                '&:hover': { backgroundColor: navy.accentHov },
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                px: 3,
+                            }}
+                        >
+                            {modal.id ? 'Update User' : 'Save User'}
+                        </Button>
+                    </DialogActions>
+                </Box>
+            </Dialog>
+        </Box>
+    );
 };
 
 export default UsersPage;

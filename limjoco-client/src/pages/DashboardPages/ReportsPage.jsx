@@ -1,273 +1,413 @@
-import { Box, Typography, Stack } from "@mui/material";
+import { useRef } from 'react';
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { BarChart } from "@mui/x-charts/BarChart";
+import { Gauge } from "@mui/x-charts/Gauge";
 import { PieChart } from "@mui/x-charts/PieChart";
-import { LineChart } from "@mui/x-charts/LineChart";
+import { DataGrid } from '@mui/x-data-grid';
 
-const C = {
-  bg:          "#0d1117",
-  surface:     "#161b22",
-  surfaceHigh: "#1c2230",
-  border:      "rgba(56, 139, 253, 0.15)",
-  accent:      "#388bfd",
-  accentGlow:  "rgba(56, 139, 253, 0.18)",
-  textPrimary: "#e6edf3",
-  textMuted:   "#8b949e",
-};
+const columns = [
+    { field: 'id', headerName: 'ID', width: 90 },
+    {
+        field: 'firstName',
+        headerName: 'First name',
+        width: 150,
+        editable: true,
+    },
+    {
+        field: 'lastName',
+        headerName: 'Last name',
+        width: 150,
+        editable: true,
+    },
+    {
+        field: 'age',
+        headerName: 'Age',
+        type: 'number',
+        width: 110,
+        editable: true,
+    },
+    {
+        field: 'fullName',
+        headerName: 'Full name',
+        description: 'This column has a value getter and is not sortable.',
+        sortable: false,
+        width: 160,
+        valueGetter: (value, row) => `${row.firstName || ''} ${row.lastName || ''}`,
+    },
+];
 
-const style = `
-  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
-  .reports-root {
-    padding: 36px 40px;
-    font-family: 'Sora', sans-serif;
-    color: ${C.textPrimary};
-    background: ${C.bg};
-    min-height: 100vh;
-    animation: fadeUp 0.4s ease forwards;
-  }
-
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .page-title {
-    font-size: 28px;
-    font-weight: 700;
-    color: ${C.textPrimary};
-    letter-spacing: -0.5px;
-    margin-bottom: 4px;
-  }
-  .page-subtitle {
-    font-size: 13px;
-    color: ${C.textMuted};
-    margin-bottom: 28px;
-  }
-
-  .section-heading {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: ${C.accent};
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .section-heading::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: ${C.border};
-  }
-
-  /* Stat chips */
-  .stats-row {
-    display: flex;
-    gap: 14px;
-    margin-bottom: 32px;
-    flex-wrap: wrap;
-  }
-  .stat-chip {
-    background: ${C.surface};
-    border: 1px solid ${C.border};
-    border-radius: 12px;
-    padding: 16px 22px;
-    min-width: 140px;
-    position: relative;
-    overflow: hidden;
-    flex: 1;
-    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-  }
-  .stat-chip::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, ${C.accent}, transparent);
-  }
-  .stat-chip:hover {
-    transform: translateY(-2px);
-    border-color: ${C.accent};
-    box-shadow: 0 6px 24px ${C.accentGlow};
-  }
-  .stat-chip-label {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: ${C.accent};
-    margin-bottom: 8px;
-  }
-  .stat-chip-value {
-    font-size: 28px;
-    font-weight: 700;
-    font-family: 'JetBrains Mono', monospace;
-    color: ${C.textPrimary};
-    line-height: 1;
-  }
-  .stat-chip-delta {
-    font-size: 11px;
-    color: #3fb950;
-    margin-top: 4px;
-  }
-
-  /* Chart panels */
-  .chart-panel {
-    background: ${C.surface};
-    border: 1px solid ${C.border};
-    border-radius: 14px;
-    padding: 24px;
-    transition: border-color 0.25s;
-    flex: 1;
-  }
-  .chart-panel:hover { border-color: rgba(56,139,253,0.35); }
-  .chart-title {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: ${C.textMuted};
-    margin-bottom: 4px;
-  }
-  .chart-desc {
-    font-size: 12px;
-    color: ${C.textMuted};
-    margin-bottom: 16px;
-    opacity: 0.7;
-  }
-
-  /* Summary table */
-  .summary-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    font-family: 'Sora', sans-serif;
-  }
-  .summary-table th {
-    padding: 11px 16px;
-    text-align: left;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: ${C.accent};
-    border-bottom: 1px solid ${C.border};
-    background: rgba(56,139,253,0.05);
-  }
-  .summary-table td {
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(56,139,253,0.07);
-    color: ${C.textPrimary};
-  }
-  .summary-table tr:last-child td { border-bottom: none; }
-  .summary-table tbody tr { transition: background 0.15s; }
-  .summary-table tbody tr:hover { background: ${C.surfaceHigh}; }
-  .trend-up   { color: #3fb950; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
-  .trend-down { color: #f85149; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
-  .mono { font-family: 'JetBrains Mono', monospace; color: ${C.textMuted}; }
-`;
-
-const chartSx = {
-  "& .MuiChartsAxis-tickLabel": { fill: C.textMuted, fontFamily: "Sora" },
-  "& .MuiChartsAxis-line":      { stroke: C.border },
-  "& .MuiChartsAxis-tick":      { stroke: C.border },
-  "& .MuiChartsLegend-label":   { fill: C.textMuted, fontFamily: "Sora" },
-};
-
+const rows = [
+    { id: 1, lastName: 'Snow', firstName: 'Jon', age: 14 },
+    { id: 2, lastName: 'Lannister', firstName: 'Cersei', age: 31 },
+    { id: 3, lastName: 'Lannister', firstName: 'Jaime', age: 31 },
+    { id: 4, lastName: 'Stark', firstName: 'Arya', age: 11 },
+    { id: 5, lastName: 'Targaryen', firstName: 'Daenerys', age: null },
+    { id: 6, lastName: 'Melisandre', firstName: null, age: 150 },
+    { id: 7, lastName: 'Clifford', firstName: 'Ferrara', age: 44 },
+    { id: 8, lastName: 'Frances', firstName: 'Rossini', age: 36 },
+    { id: 9, lastName: 'Roxie', firstName: 'Harvey', age: 65 },
+];
 
 const ReportsPage = () => {
-  return (
-    <>
-      <style>{style}</style>
-      <div className="reports-root">
+    const printRef = useRef(null);
 
-        {/* Title */}
-        <p className="page-title">Reports</p>
-        <p className="page-subtitle">Quarterly performance breakdown and distribution analysis.</p>
+    const handlePrint = () => {
+        const printContent = printRef.current;
 
-        {/* Charts row 1 */}
-        <div className="section-heading">Analytics</div>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 3 }}>
+        if (!printContent) {
+            return;
+        }
 
-          {/* Bar chart */}
-          <div className="chart-panel" style={{ flex: 2 }}>
-            <div className="chart-title">Quarterly Performance</div>
-            <div className="chart-desc">Series comparison across all four quarters</div>
-            <BarChart
-              series={[
-                { data: [35, 44, 24, 34], label: "Series 1", color: "#388bfd" },
-                { data: [51,  6, 49, 30], label: "Series 2", color: "#f0883e" },
-              ]}
-              height={260}
-              xAxis={[{ data: ["Q1","Q2","Q3","Q4"], scaleType: "band" }]}
-              sx={chartSx}
-            />
-          </div>
+        const printWindow = window.open('', '_blank', 'width=1200,height=900');
 
-          {/* Pie chart */}
-          <div className="chart-panel" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-            <div className="chart-title">Distribution</div>
-            <div className="chart-desc">Share by series type</div>
-            <PieChart
-              series={[{
-                data: [
-                  { id: 0, value: 10, label: "Series A", color: "#388bfd" },
-                  { id: 1, value: 15, label: "Series B", color: "#f0883e" },
-                  { id: 2, value: 20, label: "Series C", color: "#3fb950" },
-                ],
-                innerRadius: 40,
-                paddingAngle: 3,
-                cornerRadius: 4,
-              }]}
-              width={260}
-              height={220}
-              sx={{ "& .MuiChartsLegend-label": { fill: C.textMuted, fontFamily: "Sora" } }}
-            />
-          </div>
-        </Stack>
+        if (!printWindow) {
+            return;
+        }
 
-        {/* Stats */}
-        <div className="section-heading">Summary</div>
-        <div className="stats-row" style={{ marginBottom: 32 }}>
-          {[
-            { label: "Total Revenue",   value: "273",  delta: "+8.4% vs last year" },
-            { label: "Avg per Quarter", value: "68.2", delta: "+2.1% vs last year" },
-            { label: "Best Quarter",    value: "Q1",   delta: "86 combined units"  },
-            { label: "Series A Share",  value: "22%",  delta: "of total distribution" },
-          ].map(s => (
-            <div key={s.label} className="stat-chip">
-              <div className="stat-chip-label">{s.label}</div>
-              <div className="stat-chip-value">{s.value}</div>
-              <div className="stat-chip-delta">↑ {s.delta}</div>
-            </div>
-          ))}
-        </div>
+        const headMarkup = Array.from(
+            document.querySelectorAll('style, link[rel="stylesheet"]')
+        )
+            .map((node) => node.outerHTML)
+            .join('');
 
-        {/* Line chart */}
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 4 }}>
-          <div className="chart-panel" style={{ flex: 1 }}>
-            <div className="chart-title">Trend Over Quarters</div>
-            <div className="chart-desc">Combined series performance trajectory</div>
-            <LineChart
-              series={[
-                { data: [35, 44, 24, 34], label: "Series 1", color: "#388bfd", area: true },
-                { data: [51,  6, 49, 30], label: "Series 2", color: "#f0883e", area: true },
-              ]}
-              xAxis={[{ data: ["Q1","Q2","Q3","Q4"], scaleType: "band" }]}
-              height={220}
-              sx={{
-                ...chartSx,
-                "& .MuiAreaElement-root": { opacity: 0.12 },
-              }}
-            />
-          </div>
-        </Stack>
+        const exportedAt = new Intl.DateTimeFormat('en-US', {
+            dateStyle: 'long',
+            timeStyle: 'short',
+        }).format(new Date());
 
-      </div>
-    </>
-  );
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html lang="en">
+                <head>
+                    <meta charset="UTF-8" />
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                    <title>Print Report</title>
+                    ${headMarkup}
+                    <style>
+                        @page {
+                            size: A4;
+                            margin: 16mm;
+                        }
+
+                        * {
+                            box-sizing: border-box;
+                        }
+
+                        body {
+                            margin: 0;
+                            font-family: Arial, Helvetica, sans-serif;
+                            background: #fff;
+                            color: #1f2937;
+                        }
+
+                        .report-shell {
+                            padding: 28px;
+                        }
+
+                        .report-header {
+                            margin-bottom: 24px;
+                            padding-bottom: 14px;
+                            border-bottom: 1px solid #d1d5db;
+                        }
+
+                        .report-header h1 {
+                            margin: 0 0 6px;
+                            font-size: 28px;
+                            font-weight: 700;
+                        }
+
+                        .report-header p {
+                            margin: 0;
+                            font-size: 14px;
+                            color: #6b7280;
+                            line-height: 1.5;
+                        }
+
+                        .report-content .MuiCard-root {
+                            box-shadow: none !important;
+                            border: 1px solid #e5e7eb;
+                            break-inside: avoid;
+                            page-break-inside: avoid;
+                        }
+
+                        .report-content .MuiCardContent-root {
+                            padding: 20px;
+                        }
+
+                        .report-content svg {
+                            max-width: 100%;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <main class="report-shell">
+                        <header class="report-header">
+                            <h1>Reports Summary</h1>
+                            <p>Analytics overview for generated reports, category breakdown, and completion performance.</p>
+                            <p>Prepared on ${exportedAt}</p>
+                        </header>
+                        <section class="report-content">
+                            ${printContent.outerHTML}
+                        </section>
+                    </main>
+                </body>
+            </html>
+        `);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    };
+
+    const navy = {
+        bg:        '#0f1724',
+        paper:     '#1a2332',
+        card:      '#1e2d3d',
+        border:    '#2a3a4a',
+        text:      '#e2e8f0',
+        muted:     '#94a3b8',
+        accent:    '#3b82f6',
+        accentHov: '#2563eb',
+    };
+
+    const cardSx = {
+        backgroundColor: navy.paper,
+        border: `1px solid ${navy.border}`,
+        boxShadow: 'none',
+        borderRadius: 2,
+    };
+
+    const chartProps = {
+        sx: {
+            '& .MuiChartsLegend-label': { fill: navy.muted },
+            '& .MuiChartsAxis-label': { fill: navy.muted },
+            '& .MuiChartsAxis-tickLabel': { fill: navy.muted },
+            '& .MuiChartsAxis-line': { stroke: navy.border },
+            '& .MuiChartsAxis-tick': { stroke: navy.border },
+        },
+    };
+
+    return (
+        <Box sx={{ color: navy.text }}>
+            <Stack
+                direction={{ xs: 'column', md: 'row' }}
+                justifyContent="space-between"
+                alignItems={{ xs: 'flex-start', md: 'center' }}
+                spacing={2}
+                sx={{ mb: 4 }}
+            >
+                <Box>
+                    <Typography variant="h4" gutterBottom sx={{ color: navy.text, fontWeight: 700 }}>
+                        Reports
+                    </Typography>
+                    <Typography variant="body1" sx={{ color: navy.muted }}>
+                        Analytics overview showing generated reports, category breakdown, and current completion performance.
+                    </Typography>
+                </Box>
+
+                <Stack direction="row" spacing={1} alignItems="center">
+                    {[
+                        {
+                            label: 'Generate',
+                            variant: 'contained',
+                            onClick: undefined,
+                            sx: {
+                                backgroundColor: navy.accent,
+                                '&:hover': { backgroundColor: navy.accentHov },
+                                color: '#fff',
+                            },
+                        },
+                        {
+                            label: 'Export',
+                            variant: 'outlined',
+                            onClick: handlePrint,
+                            sx: {
+                                borderColor: navy.accent,
+                                color: navy.accent,
+                                '&:hover': { backgroundColor: `${navy.accent}18`, borderColor: navy.accentHov },
+                            },
+                        },
+                        {
+                            label: 'Filter',
+                            variant: 'outlined',
+                            onClick: undefined,
+                            sx: {
+                                borderColor: navy.border,
+                                color: navy.muted,
+                                '&:hover': { borderColor: navy.accent, color: navy.accent, backgroundColor: 'transparent' },
+                            },
+                        },
+                    ].map(({ label, variant, onClick, sx }) => (
+                        <Button
+                            key={label}
+                            variant={variant}
+                            onClick={onClick}
+                            size="small"
+                            sx={{
+                                ...sx,
+                                textTransform: 'none',
+                                fontWeight: 600,
+                                fontSize: '0.8rem',
+                                px: 2.5,
+                                py: 0.75,
+                                minWidth: 90,
+                                borderRadius: 1.5,
+                                letterSpacing: '0.03em',
+                            }}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </Stack>
+            </Stack>
+
+            <Stack ref={printRef} spacing={3}>
+                {/* ── Bar Chart ── */}
+                <Box sx={cardSx}>
+                    <Box sx={{ p: 3 }}>
+                        <Typography variant="h6" sx={{ color: navy.accent, fontWeight: 600, mb: 0.5 }}>
+                            Monthly Report Output
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: navy.muted, mb: 3 }}>
+                            This chart compares how many reports were generated and how many were completed across the last four months.
+                        </Typography>
+                        <BarChart
+                            series={[
+                                { data: [18, 24, 20, 27], label: 'Generated' },
+                                { data: [12, 19, 17, 23], label: 'Completed' },
+                            ]}
+                            height={300}
+                            xAxis={[
+                                {
+                                    data: ['January', 'February', 'March', 'April'],
+                                    scaleType: 'band',
+                                    label: 'Months',
+                                    labelStyle: { fill: navy.muted },
+                                    tickLabelStyle: { fill: navy.muted },
+                                },
+                            ]}
+                            yAxis={[{ tickLabelStyle: { fill: navy.muted } }]}
+                            {...chartProps}
+                        />
+                    </Box>
+                </Box>
+
+                {/* ── Pie + Gauge row ── */}
+                <Stack direction={{ xs: 'column', lg: 'row' }} spacing={3}>
+                    <Box sx={{ ...cardSx, flex: 1 }}>
+                        <Box sx={{ p: 3 }}>
+                            <Typography variant="h6" sx={{ color: navy.accent, fontWeight: 600, mb: 0.5 }}>
+                                Report Category Share
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: navy.muted, mb: 3 }}>
+                                This chart shows the distribution of report requests by category for the current reporting period.
+                            </Typography>
+                            <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                                <PieChart
+                                    series={[
+                                        {
+                                            data: [
+                                                { id: 0, value: 14, label: 'Sales' },
+                                                { id: 1, value: 10, label: 'Users' },
+                                                { id: 2, value: 8, label: 'Inventory' },
+                                                { id: 3, value: 6, label: 'Finance' },
+                                            ],
+                                        },
+                                    ]}
+                                    width={280}
+                                    height={220}
+                                    {...chartProps}
+                                />
+                            </Box>
+                        </Box>
+                    </Box>
+
+                    <Box sx={{ ...cardSx, flex: 1 }}>
+                        <Box sx={{ p: 3 }}>
+                            <Typography variant="h6" sx={{ color: navy.accent, fontWeight: 600, mb: 0.5 }}>
+                                Completion Rate
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: navy.muted, mb: 3 }}>
+                                The gauge highlights the current percentage of reports completed on time based on the latest reporting cycle.
+                            </Typography>
+                            <Box
+                                sx={{
+                                    minHeight: 220,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <Gauge
+                                    width={180}
+                                    height={180}
+                                    value={78}
+                                    sx={{
+                                        '& .MuiGauge-valueText': { fill: navy.text },
+                                        '& .MuiGauge-referenceArc': { fill: navy.border },
+                                        '& .MuiGauge-valueArc': { fill: navy.accent },
+                                    }}
+                                />
+                            </Box>
+                        </Box>
+                    </Box>
+                </Stack>
+
+                {/* ── DataGrid ── */}
+                <Box sx={cardSx}>
+                    <DataGrid
+                        rows={rows}
+                        columns={columns}
+                        experimentalFeatures={{ newEditingApi: true }}
+                        initialState={{
+                            pagination: { paginationModel: { pageSize: 5 } },
+                        }}
+                        pageSizeOptions={[5]}
+                        checkboxSelection
+                        disableRowSelectionOnClick
+                        sx={{
+                            border: 'none',
+                            color: navy.text,
+                            backgroundColor: navy.paper,
+                            borderRadius: 2,
+                            '& .MuiDataGrid-columnHeaders': {
+                                backgroundColor: navy.card,
+                                borderBottom: `1px solid ${navy.border}`,
+                            },
+                            '& .MuiDataGrid-columnHeader': {
+                                outline: 'none',
+                                backgroundColor: navy.card,
+                            },
+                            '& .MuiDataGrid-columnHeaderTitle': {
+                                color: navy.accent,
+                                fontWeight: 600,
+                            },
+                            '& .MuiDataGrid-cell': {
+                                outline: 'none',
+                                borderBottom: `1px solid ${navy.border}`,
+                                color: navy.text,
+                            },
+                            '& .MuiDataGrid-row:hover': { backgroundColor: navy.card },
+                            '& .MuiDataGrid-footerContainer': {
+                                backgroundColor: navy.card,
+                                borderTop: `1px solid ${navy.border}`,
+                                color: navy.muted,
+                            },
+                            '& .MuiTablePagination-root': { color: navy.muted },
+                            '& .MuiIconButton-root': { color: navy.muted },
+                            '& .MuiCheckbox-root': { color: navy.muted },
+                            '& .MuiDataGrid-sortIcon': { color: navy.accent },
+                            '& .MuiDataGrid-menuIconButton': { color: navy.muted },
+                        }}
+                    />
+                </Box>
+            </Stack>
+        </Box>
+    );
 };
 
 export default ReportsPage;
